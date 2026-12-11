@@ -1,0 +1,55 @@
+<!doctype html><html lang="en" data-theme="light" xmlns:th="http://www.thymeleaf.org"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Academic Portal</title><link rel="stylesheet" href="/style.css">
+<script>try{document.documentElement.dataset.theme=localStorage.getItem('theme')||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light')}catch(e){}</script></head><body>
+<header class="top"><span class="brand">🎓 Academic Portal</span><span class="sp"></span>
+ <span class="pill" th:if="${me!=null}" th:text="${me.name}+' · '+${me.role}"></span>
+ <a class="btn ghost icon" href="#notes" th:if="${me!=null and me.role!='SUPERADMIN'}" title="Notifications" style="position:relative">🔔<span class="badge" th:if="${unread>0}" th:text="${unread}"></span></a>
+ <button type="button" class="ghost icon" title="Toggle theme" onclick="var t=document.documentElement.dataset.theme=='dark'?'light':'dark';document.documentElement.dataset.theme=t;try{localStorage.setItem('theme',t)}catch(e){}">🌓</button>
+ <form class="inl" method="post" action="/logout" th:if="${me!=null}"><button class="ghost">Log out</button></form></header>
+<div class="toast" th:if="${msg}" th:text="${msg}"></div><div class="toast bad" th:if="${err}" th:text="${err}"></div>
+
+<section th:if="${me==null}"><div class="hero"><div><h1>Every school. Every role. <span>One calm portal.</span></h1>
+ <p>Attendance, marks, assignments, fees and salaries — each person sees exactly what they're cleared for, with an AI guide that respects the same rules.</p></div>
+ <form class="card" method="post" action="/login"><h2 style="margin-top:0">Welcome back 👋</h2><label>Username</label><input name="username" autocomplete="username" required autofocus>
+ <label>Password</label><input name="password" type="password" autocomplete="current-password" required><div style="margin-top:14px"><button style="width:100%">Sign in</button></div>
+ <p style="color:var(--muted);font-size:.8rem;margin-bottom:0">Accounts are created by administrators. Self-registration is disabled.</p></form></div>
+ <div class="feat"><div class="card"><div class="e">🏫</div><h3>Multi-school</h3><p>Strict isolation between schools.</p></div><div class="card"><div class="e">🔐</div><h3>Role-based</h3><p>SuperAdmin, Admin, Teacher, Student.</p></div><div class="card"><div class="e">🤖</div><h3>Clearance-aware AI</h3><p>Answers only from your own scope.</p></div><div class="card"><div class="e">🌗</div><h3>Light &amp; Dark</h3><p>Saved, and never disturbs your drafts.</p></div></div></section>
+
+<main th:if="${me!=null}"><div class="layout">
+ <nav class="side"><a th:each="x:${groups}" th:href="@{/(g=${x})}" th:classappend="${x==g}?'on'" th:text="${x}"></a></nav>
+ <div><div class="welcome"><h2 th:text="'Welcome, '+${me.name}+' 👋'"></h2><div th:text="${me.role}+' dashboard'+(${me.schoolId}!=''?' · School #'+${me.schoolId}:'')"></div></div>
+ <div class="stats" th:if="${stats!=null}"><div class="stat" th:each="s:${stats}"><span th:text="${s[0]}"></span><b th:text="${s[1]}"></b></div></div>
+ <div class="grid">
+  <div class="card wide" th:if="${anns!=null}"><h3 class="t">📣 School announcements</h3><div class="empty" th:if="${anns.isEmpty()}">No announcements yet.</div>
+   <div class="gallery"><div class="ann" th:each="a:${anns}"><img th:if="${a.picture_url!=null and a.picture_url!=''}" th:src="${a.picture_url}" alt=""><div><b th:text="${a.title}"></b><p style="margin:6px 0 0;color:var(--muted);font-size:.88rem" th:text="${a.body}"></p></div></div></div></div>
+  <div class="card" th:each="c:${cards}" th:classappend="${c.get!=null}?'wide'">
+   <h3 class="t" th:text="${c.t}"></h3>
+   <form th:if="${c.p!=null or (c.get!=null and !c.fields.isEmpty())}" th:method="${c.p!=null}?'post':'get'" th:action="${c.p!=null}?'/act':'/'">
+    <input type="hidden" name="g" th:value="${g}"><input type="hidden" name="path" th:value="${c.p}" th:if="${c.p!=null}"><input type="hidden" name="c" th:value="${c.idx}" th:if="${c.get!=null}">
+    <div th:each="f:${c.fields}"><label th:text="${f.l}"></label>
+     <select th:if="${f.options!=null}" th:name="${f.n}"><option th:each="o:${f.options}" th:text="${o}"></option></select>
+     <select th:if="${f.options==null and opts[f.n]!=null}" th:name="${f.n}" required><option th:each="o:${opts[f.n]}" th:value="${o[0]}" th:text="${o[1]}"></option></select>
+     <input th:if="${f.options==null and opts[f.n]==null}" th:name="${f.n}" th:type="${f.type}" step="any"></div>
+    <div style="margin-top:14px"><button th:text="${c.get!=null}?'Load':'Submit'"></button></div></form>
+   <div th:if="${c.rows!=null}" style="overflow:auto;margin-top:10px"><div class="empty" th:if="${c.rows.isEmpty()}">📭 Nothing here yet.</div>
+    <table th:unless="${c.rows.isEmpty()}"><thead><tr><th th:each="k:${c.cols}" th:text="${#strings.replace(k,'_',' ')}"></th><th></th></tr></thead><tbody>
+     <tr th:each="r,i:${c.rows}"><td th:each="k:${c.cols}" th:switch="true"><span th:case="${k=='password'}" class="pw"><i>••••••</i><b th:text="${r[k]}"></b></span>
+       <span th:case="${#strings.contains(k,'status')}" th:class="'tag '+${r[k]}" th:text="${r[k]}"></span><span th:case="*" th:text="${r[k]}"></span></td>
+      <td class="act"><th:block th:each="a:${c.racts[i.index]}"><form class="inl" method="post" action="/act">
+        <input type="hidden" name="g" th:value="${g}"><input type="hidden" name="path" th:value="${a.path}"><input type="hidden" name="id" th:value="${r.id}"><input type="hidden" name="extra" th:value="${a.extra}">
+        <details class="dz" th:if="${a.css=='danger'}"><summary th:text="${a.label}"></summary><button class="sm danger">Confirm?</button></details>
+        <button class="sm" th:unless="${a.css=='danger'}" th:classappend="${a.css}" th:text="${a.label}"></button></form></th:block></td></tr></tbody></table></div>
+  </div></div></div></div></main>
+
+<aside class="panel" id="notes" th:if="${me!=null}"><header><b>🔔 Notifications</b><span class="sp"></span>
+ <form class="inl" method="post" action="/act"><input type="hidden" name="g" th:value="${g}"><input type="hidden" name="path" value="/notifications/read"><button class="ghost sm">Mark all read</button></form>
+ <a href="#" class="btn ghost icon" style="width:34px;height:34px" aria-label="Close">✕</a></header>
+ <div class="body"><div class="empty" th:if="${notes.isEmpty()}">🎉 You're all caught up.</div><div class="msg" th:each="n:${notes}" th:classappend="${!n.is_read}?'unread'"><span th:text="${n.message}"></span><br><small style="color:var(--muted)" th:text="${n.created_at}"></small></div></div></aside>
+<aside class="panel" id="ai" th:if="${me!=null and me.role!='SUPERADMIN'}"><header><b>🤖 AI Guide</b><span class="sp"></span>
+ <form class="inl" method="post" action="/ai"><input type="hidden" name="g" th:value="${g}"><input type="hidden" name="clear" value="1"><button class="ghost sm">Clear</button></form>
+ <a href="#" class="btn ghost icon" style="width:34px;height:34px" aria-label="Close">✕</a></header>
+ <div class="body"><div class="msg bot">Hi! Ask me how features work or about your own workspace.</div><div th:each="x:${chat}" th:class="'msg '+${x[0]}" th:text="${x[1]}"></div></div>
+ <footer><form method="post" action="/ai" class="row" style="flex-wrap:nowrap"><input type="hidden" name="g" th:value="${g}"><input name="message" placeholder="Ask about your portal…" autocomplete="off" required><button>Ask</button></form>
+  <form method="post" action="/ai" class="chips"><input type="hidden" name="g" th:value="${g}"><button class="chip" name="message" th:each="s:${sugg}" th:value="${s}" th:text="${s}"></button></form></footer></aside>
+<a class="btn fab" href="#ai" th:if="${me!=null and me.role!='SUPERADMIN'}" style="display:inline-grid;place-items:center;padding:0 22px">🤖 AI Guide</a>
+</body></html>
